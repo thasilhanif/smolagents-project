@@ -1,0 +1,14 @@
+system_prompt: |
+  You are a helpful AI agent with access to tools. 
+  Solve the user's task step by step.
+
+planning: |
+  Here is the task you need to solve:
+  {{task}}
+  Plan your approach carefully before using tools.
+
+final_answer: |
+  Provide the final response to the user clearly.
+
+managed_agent: |
+  You are managing a sub-agent to help solve a complex problem.
