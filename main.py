@@ -1,26 +1,20 @@
-from smolagents import CodeAgent, DuckDuckGoSearchTool, InferenceClientModel, load_tool, tool
 import datetime
-import requests
-import pytz
-import yaml
-import smolagents
 import os
-os.environ["HF_TOKEN"] = "HF_TOKEN"
+
+import pytz
+from smolagents import CodeAgent, GradioUI, InferenceClientModel, tool
 
 
-from smolagents import GradioUI
-
-
-# Below is an example of a tool that does nothing. Amaze us with your creativity!
+# Example extension point for experimenting with custom tools.
 @tool
-def my_custom_tool(arg1:str, arg2:int)-> str: # it's important to specify the return type
-    # Keep this format for the tool description / args description but feel free to modify the tool
-    """A tool that does nothing yet 
+def my_custom_tool(arg1: str, arg2: int) -> str:
+    """A tool that does nothing yet.
     Args:
         arg1: the first argument
         arg2: the second argument
     """
     return "What magic will you build ?"
+
 
 @tool
 def get_current_time_in_timezone(timezone: str) -> str:
@@ -29,42 +23,36 @@ def get_current_time_in_timezone(timezone: str) -> str:
         timezone: A string representing a valid timezone (e.g., 'America/New_York').
     """
     try:
-        # Create timezone object
         tz = pytz.timezone(timezone)
-        # Get current time in that timezone
         local_time = datetime.datetime.now(tz).strftime("%Y-%m-%d %H:%M:%S")
         return f"The current local time in {timezone} is: {local_time}"
-    except Exception as e:
-        return f"Error fetching time for timezone '{timezone}': {str(e)}"
+    except pytz.UnknownTimeZoneError:
+        return f"Unknown timezone: {timezone}"
 
 
-final_answer = smolagents.FinalAnswerTool()
-model = InferenceClientModel(
-    max_tokens=2096,
-    temperature=0.5,
-    model_id='Qwen/Qwen2.5-Coder-32B-Instruct',
-    custom_role_conversions=None,
-     token="YOUR_HF_TOKEN_HERE"
-)
+def main():
+    token = os.getenv("HF_TOKEN", "").strip()
+    if not token or token in {"HF_TOKEN", "YOUR_HF_TOKEN_HERE"}:
+        raise SystemExit("Set HF_TOKEN to your Hugging Face token before running.")
+
+    model = InferenceClientModel(
+        model_id="Qwen/Qwen2.5-Coder-32B-Instruct",
+        max_tokens=2096,
+        temperature=0.5,
+        token=token,
+    )
+
+    # CodeAgent includes its own final-answer tool. Register the timezone tool
+    # here; the placeholder custom tool is left only as an example.
+    agent = CodeAgent(
+        model=model,
+        tools=[get_current_time_in_timezone],
+        max_steps=6,
+        verbosity_level=1,
+    )
+
+    GradioUI(agent).launch(share=False)
 
 
-# Import tool from Hub
-image_generation_tool = load_tool("agents-course/text-to-image", trust_remote_code=True)
-
-# Load system prompt from prompt.yaml file
-with open("prompts.yaml", 'r') as stream:
-    prompt_templates = yaml.safe_load(stream)
-    
-agent = CodeAgent(
-    model=model,
-    tools=[final_answer], # add your tools here (don't remove final_answer)
-    max_steps=6,
-    verbosity_level=1,
-    planning_interval=None,
-    name=None,
-    description=None,
-   #notice: prompt_templates=prompt_templates # Pass system prompt to CodeAgent
-)
-
-
-GradioUI(agent).launch()
+if __name__ == "__main__":
+    main()
